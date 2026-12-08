@@ -1,6 +1,6 @@
 # ChannelX promo
 
-A 13 second square promo for ChannelX, the internal ops and analytics dashboard.
+A 13 second square promo for ChannelX, an ops and analytics dashboard.
 
 **Deliverable:** `channelx-promo-A.mp4` — 13.000 s, 1080x1080, 60 fps, H.264 High, AAC 48 kHz stereo, 2.1 MB.
 
@@ -45,6 +45,6 @@ Every figure in the promo is a placeholder. The cards carry a "sample data" chip
 
 Audio: `audio/bedA.m4a` is the trimmed music, `audio/mixA.m4a` is the final mix with the sound design on it (both 256 kbps AAC; decode to wav if you prefer). `audio/mix_build.py` rebuilds the mix from a bed, `audio/audio_build.py` trimmed the Pixabay track, `audio/compose_b.py` built the original bed B.
 
-`build/fonts/` carries Inter (SIL Open Font License 1.1), used for every word on screen.
+`build/fonts/` carries Inter (SIL Open Font License 1.1), used for every word on screen; the licence text ships with it as `build/fonts/OFL.txt`.
 
 The techniques come from [motion-skill](https://github.com/mostafaibrahem847-sudo/motion-skill): the card montage and shape morph idiom, the 21-curve motion library, and the beat-sheet rules.
