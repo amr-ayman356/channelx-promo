@@ -914,7 +914,6 @@ def tilt_x(f): return _tilt(f)[2]
 
 
 # ---------------------------------------------------------------- product screen slot
-SHOT_PATHS = [os.path.join(HERE, "shot" + e) for e in (".png", ".jpg", ".jpeg")]
 _shot = None
 _shotcache = {}
 _rmask = {}
@@ -929,62 +928,162 @@ def rounded_mask(w, h, r):
     _rmask[k] = a
     return a
 
-def _placeholder(w=362, h=810):
-    """Neutral phone-UI wireframe for the device screen, drawn at (w, h)."""
-    u = 2
-    im = Image.new("RGB", (w * u, h * u), (20, 24, 31))
-    d = ImageDraw.Draw(im)
-    bar = (60, 68, 83); dim = (47, 54, 67); panel = (34, 40, 51)
+def _synthetic_screen(w=362, h=810):
+    """The device screen: a synthetic, publish-safe product screen drawn from scratch.
 
-    def rr(x0, y0, x1, y1, r, fill):
-        d.rounded_rectangle([x0 * u, y0 * u, x1 * u, y1 * u], radius=r * u, fill=fill)
+    Every figure is fabricated and round, the partner names are generic, and no
+    screenshot, crop or export of the real product is used anywhere. The panel
+    carries a "sample data" pill, so nothing here can be read as a real day's
+    trading. Drawn at 3x and downscaled for clean type.
+    """
+    u = 3
+    W, H = w * u, h * u
+    BG_ = (16, 20, 27); PANEL = (26, 32, 42); PANEL2 = (36, 44, 57)
+    STROKE = (48, 58, 74); TXT = (240, 243, 248); MUT = (138, 150, 168)
+    DIM = (96, 108, 126); ACC = (47, 125, 246); GRN = (0, 186, 124)
+    AMB = (238, 178, 62); RED = (255, 42, 36)
+    base = Image.new("RGB", (W, H), BG_)
+    d = ImageDraw.Draw(base)
 
-    # status bar + header
-    rr(22, 16, 64, 26, 5, dim)
-    rr(w - 62, 16, w - 22, 26, 5, bar)
-    rr(22, 50, 148, 70, 7, bar)
-    d.ellipse([(w - 62) * u, 48 * u, (w - 24) * u, 86 * u], fill=dim)
-    # two stat tiles
-    tw2 = (w - 44 - 12) / 2.0
-    for i in range(2):
-        x = 22 + i * (tw2 + 12)
-        rr(x, 106, x + tw2, 206, 13, panel)
-        rr(x + 12, 122, x + 46, 134, 4, dim)
-        rr(x + 12, 152, x + 12 + tw2 * 0.52, 178, 5, bar)
-        rr(x + 12, 188, x + 12 + tw2 * 0.32, 196, 3, dim)
+    def F(weight, size):
+        return ImageFont.truetype(f"{FONTDIR}/Inter-{weight}.ttf", int(round(size * u)))
+
+    def rr(x0, y0, x1, y1, r, fill=None, outline=None, width=1.0):
+        d.rounded_rectangle([x0 * u, y0 * u, x1 * u, y1 * u], radius=r * u, fill=fill,
+                            outline=outline, width=max(1, int(round(width * u))) if outline else 0)
+
+    def tx(x, y, s, size, weight, color, anchor="la"):
+        d.text((x * u, y * u), s, font=F(weight, size), fill=color, anchor=anchor)
+
+    # status bar
+    tx(20, 9, "9:41", 11.5, 600, TXT)
+    for i in range(4):
+        bx = 296 + i * 4.6
+        bh = 2.6 + i * 1.5
+        d.rounded_rectangle([bx * u, (20 - bh) * u, (bx + 2.8) * u, 20 * u], radius=0.9 * u, fill=TXT)
+    wx, wy = 322.0, 20.4
+    for rw in (6.6, 4.3, 2.0):
+        d.arc([(wx - rw) * u, (wy - rw) * u, (wx + rw) * u, (wy + rw) * u],
+              start=228, end=312, fill=TXT, width=int(1.35 * u))
+    d.ellipse([(wx - 1.0) * u, (wy - 1.0) * u, (wx + 1.0) * u, (wy + 1.0) * u], fill=TXT)
+    d.rounded_rectangle([335 * u, 11.5 * u, 350 * u, 20.5 * u], radius=2.2 * u,
+                        outline=DIM, width=max(1, int(1.1 * u)))
+    d.rounded_rectangle([336.4 * u, 12.9 * u, 346.4 * u, 19.1 * u], radius=1.2 * u, fill=TXT)
+    d.rounded_rectangle([350.6 * u, 14.4 * u, 351.8 * u, 17.6 * u], radius=0.7 * u, fill=DIM)
+
+    # header: wordmark, brand red X, filter avatar
+    tx(20, 44, "Channel", 19, 800, TXT)
+    cxx = 20 + d.textlength("Channel", font=F(800, 19)) / u
+    tx(cxx, 44, "X", 19, 800, RED)
+    rr(316, 42, 346, 72, 15, fill=PANEL2, outline=STROKE, width=0.8)
+    for i, lw in enumerate((10, 7, 4)):
+        yy = 53 + i * 4.6
+        d.line([(331 - lw / 2) * u, yy * u, (331 + lw / 2) * u, yy * u], fill=MUT, width=int(1.5 * u))
+
+    # segmented control
+    rr(20, 86, 342, 114, 9, fill=PANEL, outline=STROKE, width=0.8)
+    rr(23, 89, 131, 111, 7, fill=PANEL2)
+    tx(77, 100, "Today", 9.5, 600, TXT, anchor="mm")
+    tx(177, 100, "7 days", 9.5, 500, MUT, anchor="mm")
+    tx(277, 100, "30 days", 9.5, 500, MUT, anchor="mm")
+
+    # KPI tiles
+    for i, (lab, val, sub) in enumerate([("VOLUME", "1,200,000", "EGP \u00b7 today"),
+                                         ("SUCCESS RATE", "99.0%", "24,000 txns")]):
+        x0 = 20 + i * 166
+        rr(x0, 126, x0 + 156, 198, 13, fill=PANEL, outline=STROKE, width=0.8)
+        tx(x0 + 13, 137, lab, 7.6, 600, DIM)
+        tx(x0 + 13, 152, val, 15.5, 700, TXT)
+        tx(x0 + 13, 178, sub, 8.4, 500, MUT)
+
     # chart panel
-    rr(22, 224, w - 22, 456, 15, panel)
-    rr(38, 242, 118, 252, 4, dim)
-    pts = [(44 + i * (w - 88) / 11.0, 424 - (36 + 58 * abs(math.sin(i * 0.85)) + i * 3)) for i in range(12)]
-    d.line([(x * u, y * u) for x, y in pts], fill=(60, 92, 150), width=3 * u, joint="curve")
-    # three list rows
-    for i in range(3):
-        y = 476 + i * 94
-        rr(22, y, w - 22, y + 78, 13, panel)
-        rr(38, y + 16, 64, y + 40, 7, dim)
-        rr(78, y + 20, 78 + (w - 156 - i * 24), y + 33, 4, bar)
-        rr(78, y + 44, 78 + (w - 232 - i * 12), y + 54, 3, dim)
-    # labels
-    d.text((22 * u, (h - 34) * u), "product screen", font=font(500, 12), fill=(104, 114, 130))
-    chip = "sample data"
-    fnt = font(500, 12)
-    cw2 = d.textlength(chip, font=fnt)
-    rr(w - 22 - 12 - cw2 / u, h - 40, w - 22, h - 24, 6, panel)
-    d.text((((w - 22 - 12 - cw2 / u) + 6) * u, (h - 36) * u), chip, font=fnt, fill=(134, 145, 162))
-    return im.resize((w, h), Image.LANCZOS)
+    rr(20, 210, 342, 404, 14, fill=PANEL, outline=STROKE, width=0.8)
+    tx(34, 224, "Volume by hour", 10, 600, TXT)
+    pw = d.textlength("sample data", font=F(500, 7.8)) / u
+    rr(342 - 13 - pw - 14, 221, 342 - 13, 239, 9, fill=PANEL2, outline=STROKE, width=0.7)
+    tx(342 - 13 - pw - 7, 230, "sample data", 7.8, 500, MUT, anchor="lm")
 
-SHOT_IS_FILE = False
+    vals = [10, 8, 7, 9, 13, 21, 34, 48, 57, 55, 61, 68, 64, 60, 56, 53, 58, 66, 72, 64, 50, 36, 24, 15]
+    xs0, xs1, ybase, ytop = 34, 328, 372, 262
+    vmax = max(vals) * 1.12
+    n = len(vals)
+    px = [xs0 + (xs1 - xs0) * i / (n - 1) for i in range(n)]
+    py = [ybase - (ybase - ytop) * (v / vmax) for v in vals]
+    fx, fy = [], []
+    for i in range(n - 1):
+        for s in range(8):
+            t = s / 8.0
+            fx.append(px[i] + (px[i + 1] - px[i]) * t)
+            fy.append(py[i] + (py[i + 1] - py[i]) * t)
+    fx.append(px[-1]); fy.append(py[-1])
+    area = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ad = ImageDraw.Draw(area)
+    ad.polygon([(x * u, y * u) for x, y in zip(fx, fy)] + [(xs1 * u, ybase * u), (xs0 * u, ybase * u)],
+               fill=ACC + (150,))
+    arr = np.asarray(area, np.float32)
+    yy = np.arange(H, dtype=np.float32)[:, None, None]
+    fade = np.clip(1.0 - (yy - ytop * u) / ((ybase - ytop) * u), 0.0, 1.0) ** 1.5
+    arr[..., 3] *= fade[..., 0] * 0.55
+    base = Image.alpha_composite(base.convert("RGBA"),
+                                 Image.fromarray(arr.astype(np.uint8), "RGBA")).convert("RGB")
+    d = ImageDraw.Draw(base)
+    for gy in (ybase, (ybase + ytop) / 2.0):
+        d.line([xs0 * u, gy * u, xs1 * u, gy * u], fill=(38, 46, 60), width=max(1, int(0.7 * u)))
+    d.line([(x * u, y * u) for x, y in zip(fx, fy)], fill=ACC, width=int(1.9 * u), joint="curve")
+    lx, ly = fx[-1], fy[-1]
+    d.ellipse([(lx - 3.2) * u, (ly - 3.2) * u, (lx + 3.2) * u, (ly + 3.2) * u], fill=BG_)
+    d.ellipse([(lx - 2.3) * u, (ly - 2.3) * u, (lx + 2.3) * u, (ly + 2.3) * u], fill=ACC)
+    for i, lab in enumerate(("00", "06", "12", "18", "24")):
+        x = xs0 + (xs1 - xs0) * i / 4.0
+        tx(x, 384, lab, 7.4, 500, DIM, anchor="ma")
+
+    # recent settlements
+    tx(22, 418, "Recent settlements", 9.4, 600, MUT)
+    rows = [("Partner A", "Service 1 \u00b7 09:12", "480,000", "Settled", GRN),
+            ("Partner B", "Service 2 \u00b7 08:47", "320,000", "Settled", GRN),
+            ("Partner C", "Service 1 \u00b7 08:05", "240,000", "Pending", AMB)]
+    for i, (name, sub, amt, state, col) in enumerate(rows):
+        y0 = 436 + i * 84
+        rr(20, y0, 342, y0 + 74, 13, fill=PANEL, outline=STROKE, width=0.8)
+        rr(33, y0 + 18, 71, y0 + 56, 10, fill=PANEL2, outline=STROKE, width=0.7)
+        tx(52, y0 + 37, name[-1], 13, 700, MUT, anchor="mm")
+        tx(84, y0 + 19, name, 10.4, 600, TXT)
+        tx(84, y0 + 37, sub, 8.4, 500, MUT)
+        tx(328, y0 + 19, "EGP", 8.2, 500, MUT, anchor="ra")
+        tx(328 - d.textlength("EGP", font=F(500, 8.2)) / u - 4, y0 + 19, amt, 10.4, 600, TXT, anchor="ra")
+        sw = d.textlength(state, font=F(500, 7.8)) / u
+        rr(328 - sw - 14, y0 + 40, 328, y0 + 58, 9,
+           fill=tuple(int(c * 0.22 + p * 0.78) for c, p in zip(col, PANEL)))
+        tx(328 - 7, y0 + 49, state, 7.8, 600, col, anchor="rm")
+
+    # bottom nav
+    rr(20, 706, 342, 774, 16, fill=PANEL, outline=STROKE, width=0.8)
+    hx, hy = 63, 732
+    d.polygon([(hx - 8) * u, (hy + 1) * u, hx * u, (hy - 7) * u, (hx + 8) * u, (hy + 1) * u],
+              outline=ACC, width=int(1.5 * u))
+    d.rounded_rectangle([(hx - 5.6) * u, (hy + 0.5) * u, (hx + 5.6) * u, (hy + 9) * u],
+                        radius=1.4 * u, outline=ACC, width=int(1.5 * u))
+    for i, bh in enumerate((6, 11, 8)):
+        bx = 137 + i * 6
+        d.rounded_rectangle([bx * u, (hy + 6 - bh) * u, (bx + 3.2) * u, (hy + 6) * u],
+                            radius=1.2 * u, fill=MUT)
+    d.rounded_rectangle([209 * u, (hy - 7) * u, 221 * u, (hy + 7) * u], radius=2 * u,
+                        outline=MUT, width=int(1.4 * u))
+    d.line([213 * u, (hy - 2) * u, 217 * u, (hy - 2) * u], fill=MUT, width=int(1.2 * u))
+    d.line([213 * u, (hy + 2) * u, 217 * u, (hy + 2) * u], fill=MUT, width=int(1.2 * u))
+    for i in range(3):
+        dx = 288 + i * 7
+        d.ellipse([(dx - 1.7) * u, (hy - 1.7) * u, (dx + 1.7) * u, (hy + 1.7) * u], fill=MUT)
+
+    return base.resize((w, h), Image.LANCZOS)
 
 def shot_img():
-    global _shot, SHOT_IS_FILE
+    """The device screen: always the synthetic screen drawn above, never a file.
+    Nothing from the real product can reach the promo through this path."""
+    global _shot
     if _shot is not None:
         return _shot
-    for p in SHOT_PATHS:
-        if os.path.exists(p):
-            _shot = Image.open(p).convert("RGB")
-            SHOT_IS_FILE = True
-            return _shot
-    _shot = _placeholder()
+    _shot = _synthetic_screen()
     return _shot
 
 def shot_sprite(tw, th, rad):
@@ -1009,7 +1108,6 @@ PHONE_AR = 0.4615          # 9 : 19.5
 PHONE_W0, PHONE_H0 = 384.0, 832.0
 PHONE_BEZ = 11.0
 PHONE_PAD = 30.0
-SHOT_CHIP = os.environ.get("SHOT_CHIP", "0").strip() in ("1", "on", "true", "yes")
 _phonecache = None
 _glowcache = None
 
@@ -1078,22 +1176,6 @@ def _phone():
     body.paste(Image.fromarray((grad * 255).astype(np.uint8), "RGB").convert("RGBA"), (0, 0), bm)
     # screen
     sc2 = screen.resize((sw * k, sh * k), Image.LANCZOS)
-    if SHOT_CHIP and SHOT_IS_FILE:
-        # discreet overlay chip, so a real page with real figures carries its label
-        ov = Image.new("RGBA", (sw * k, sh * k), (0, 0, 0, 0))
-        od = ImageDraw.Draw(ov)
-        fnt = font(500, 11)
-        txt = "sample data"
-        twx = od.textlength(txt, font=fnt)
-        padx, hgt = 8 * k, 22 * k
-        x1 = sw * k - 12 * k
-        x0 = x1 - twx - 2 * padx
-        y1 = sh * k - 12 * k
-        y0 = y1 - hgt
-        od.rounded_rectangle([x0, y0, x1, y1], radius=hgt / 2.0, fill=(10, 13, 18, 168),
-                             outline=(255, 255, 255, 40), width=max(1, k))
-        od.text((x0 + padx, y0 + (hgt - 11 * S) / 2.0 + 1 * k), txt, font=fnt, fill=(206, 214, 226, 235))
-        sc2 = Image.alpha_composite(sc2.convert("RGBA"), ov).convert("RGB")
     sm2 = Image.new("L", (sw * k, sh * k), 0)
     ImageDraw.Draw(sm2).rounded_rectangle([0, 0, sw * k - 1, sh * k - 1], radius=38 * k, fill=255)
     body.paste(sc2, (int(bz * k), int(bz * k)), sm2)
