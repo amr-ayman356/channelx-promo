@@ -18,15 +18,17 @@ Note: Pixabay marks this track as Content ID registered. The licence still cover
 
 The X in the wordmark is `#ff2a24`. That value is not a guess: it is the product's own stylesheet rule `.wm b{color:#ff2a24}`, applied to `<div class="wm">Channel<b>X</b></div>` on the ChannelX sign-in page. The same red is used on the title card and on the end card, and the end card's mosaic grid carries it block for block. The small "ChannelX" label inside the activity card stays neutral, because that is a UI label rather than the logo.
 
-## The product screen is a placeholder
+## The product screen is synthetic
 
-The phone screen in the promo shows a drawn wireframe, labelled "product screen", until the real ChannelX screenshot arrives.
+The phone screen is drawn from scratch by `build/promo.py` (`_synthetic_screen()`): a dark ops dashboard with a volume tile, a success-rate tile, an hourly volume chart, three settlement rows and a bottom nav. It is not a screenshot. No screenshot, crop or export of the real app was used, and nothing was traced from one.
 
-To swap the real one in: drop it at `build/shot.png` (or `.jpg`), render the frames once, then run `build/swap_shot.sh`. That re-renders the 100 frames the screen occupies and encodes both variants, one clean and one with a small "sample data" pill, using the same audio. Portrait or phone-width screenshots fill the screen; a wide desktop screenshot is shown whole and uncropped over a darkened, blurred copy of itself.
+Every figure on it is invented and round: 1,200,000, 99.0%, 24,000, 480,000, 320,000, 240,000. The partners are "Partner A", "Partner B" and "Partner C" on "Service 1" and "Service 2", so no real partner, bank or wallet is named. The chart panel carries a "sample data" pill, and the renderer has no path that reads an image from disk: the screen is always the one drawn in code.
+
+To change what the screen shows, edit `_synthetic_screen()` and re-render.
 
 ## No real data
 
-Every figure in the promo is a placeholder. The cards carry a "sample data" chip. No ChannelX data of any kind is in this repository.
+Every figure in the promo is invented. The cards and the phone screen carry a "sample data" chip. No ChannelX data of any kind is in this repository.
 
 ## Rebuilding
 
@@ -37,7 +39,8 @@ Every figure in the promo is a placeholder. The cards carry a "sample data" chip
     ffmpeg -framerate 60 -i frames/%04d.png -c:v libx264 -profile:v high \
            -level 4.2 -crf 18 -preset slow -pix_fmt yuv420p video.mp4
     ffmpeg -i video.mp4 -i ../audio/mixA.m4a -map 0:v -map 1:a \
-           -c:v copy -c:a aac -b:a 192k -ar 48000 -movflags +faststart ../channelx-promo-A.mp4
+           -c:v copy -c:a aac -b:a 192k -ar 48000 -t 13.0 \
+           -movflags +faststart ../channelx-promo-A.mp4
 
 `python3 promo.py stills 90 460 779` writes single frames to `build/stills/` for a quick look. A full render takes about 2.5 minutes.
 
